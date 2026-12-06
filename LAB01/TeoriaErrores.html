@@ -82,9 +82,9 @@
             <h1>Teoría de errores y estabilidad numérica</h1>
 
             <p class="lead mt-3">
-              Una suma de números pequeños puede perderse sin dar ningún aviso.
-              Aprende a medir ese error, a predecirlo y a reducirlo en sistemas
-              que acumulan millones de datos.
+              Las computadoras no siempre pueden guardar una suma con todos sus
+              decimales. Aquí aprenderás, paso a paso, cómo aparece ese problema
+              y qué significa el error en un cálculo.
             </p>
 
             <div class="hero-buttons mt-4">
@@ -97,22 +97,22 @@
 
           <div class="col-lg-6">
             <div class="readout" role="group" aria-labelledby="readoutTitulo">
-              <h2 id="readoutTitulo" class="readout-title">Prueba la absorción: x + δ</h2>
+              <h2 id="readoutTitulo" class="readout-title">Prueba una suma con poca precisión</h2>
 
               <div class="readout-inputs">
-                <label for="heroX">x
+                <label for="heroX">Número base (x)
                   <input id="heroX" type="number" step="any" value="16777216" inputmode="decimal">
                 </label>
-                <label for="heroD">δ
+                <label for="heroD">Cantidad que sumamos (δ)
                   <input id="heroD" type="number" step="any" value="1" inputmode="decimal">
                 </label>
               </div>
 
               <dl class="readout-rows">
-                <div><dt>float64 (referencia)</dt><dd id="heroF64">—</dd></div>
-                <div><dt>float32</dt><dd id="heroF32">—</dd></div>
-                <div><dt>Error absoluto</dt><dd id="heroErr">—</dd></div>
-                <div><dt>ulp(x) en float32</dt><dd id="heroUlp">—</dd></div>
+                <div><dt>Resultado exacto</dt><dd id="heroF64">—</dd></div>
+                <div><dt>Resultado de la computadora</dt><dd id="heroF32">—</dd></div>
+                <div><dt>Diferencia entre ambos</dt><dd id="heroErr">—</dd></div>
+                <div><dt>Salto mínimo posible</dt><dd id="heroUlp">—</dd></div>
               </dl>
 
               <p id="heroMsg" class="readout-msg" aria-live="polite"></p>

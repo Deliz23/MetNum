@@ -194,16 +194,17 @@ function actualizarDemoHero() {
     f32.classList.add("is-loss");
     msg.classList.add("is-loss");
     msg.textContent =
-      `Absorción: el incremento se perdió por completo. Junto a x, float32 solo ` +
-      `distingue múltiplos de ${fmtAuto(espaciado)}, y δ no supera ½·ulp = ${fmtAuto(espaciado / 2)}.`;
+      `Resultado inesperado: la cantidad pequeña desapareció al sumarla. ` +
+      `La computadora solo puede representar cambios de ${fmtAuto(espaciado)} ` +
+      `aproximadamente, y la cantidad sumada era demasiado pequeña.`;
   } else if (error > 0) {
     f32.classList.add("is-loss");
     msg.classList.add("is-loss");
     msg.textContent =
-      `Float32 redondea el resultado al múltiplo de ${fmtAuto(espaciado)} más cercano ` +
-      `y comete un error absoluto de ${fmtAuto(error)}.`;
+      `La computadora aproxima el resultado al valor más cercano disponible ` +
+      `(separados por ${fmtAuto(espaciado)}). La diferencia es ${fmtAuto(error)}.`;
   } else {
-    msg.textContent = "Sin pérdida: float32 y float64 coinciden en este caso.";
+    msg.textContent = "Sin pérdida: ambos métodos muestran el mismo resultado.";
   }
 }
 
