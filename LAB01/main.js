@@ -83,6 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
   configurarEjercicio();
   configurarFormulario();
   inicializarTestTeorico();
+  configurarAuditoriaErrores();
 });
 
 // ========================================
@@ -1907,4 +1908,418 @@ function enlazarEventosTeoria() {
       renderizarPreguntaTeorica();
     });
   }
+}
+
+let estadoAuditoria = null;
+let ultimoT1Auditoria = null;
+
+function configurarAuditoriaErrores() {
+  const contenedor = $("auditoriaErrores");
+  const botonNuevo = $("btnNuevoAuditoria");
+
+  if (!contenedor || !botonNuevo) return;
+
+  botonNuevo.addEventListener("click", iniciarNuevoIntentoAuditoria);
+
+  contenedor.addEventListener("click", evento => {
+    const paso = evento.target.closest("[data-audit-step]");
+    if (paso && !estadoAuditoria.procedimiento.validado) {
+      estadoAuditoria.procedimiento.pasoSeleccionado = paso.dataset.auditStep;
+      estadoAuditoria.procedimiento.mensaje = "";
+      renderizarAuditoriaErrores();
+      return;
+    }
+
+    const linea = evento.target.closest("[data-audit-line]");
+    if (linea && !estadoAuditoria.codigo.validado) {
+      estadoAuditoria.codigo.lineaSeleccionada = linea.dataset.auditLine;
+      estadoAuditoria.codigo.mensaje = "";
+      renderizarAuditoriaErrores();
+      return;
+    }
+
+    const accion = evento.target.closest("[data-audit-action]")?.dataset.auditAction;
+    if (accion === "validar-procedimiento") validarProcedimientoAuditado();
+    if (accion === "validar-codigo") validarCodigoAuditado();
+    if (accion === "validar-diagnostico") validarDiagnosticoAuditado();
+  });
+
+  contenedor.addEventListener("change", evento => {
+    const control = evento.target;
+    if (control.id === "correccionPasoAuditoria") {
+      estadoAuditoria.procedimiento.correccion = control.value;
+    } else if (control.id === "parcheCodigoAuditoria") {
+      estadoAuditoria.codigo.parche = control.value;
+    } else if (control.id === "diagnosticoAuditoria") {
+      estadoAuditoria.diagnostico.seleccion = control.value;
+    }
+  });
+
+  contenedor.addEventListener("input", evento => {
+    if (evento.target.id === "resultadoCorregidoAuditoria") {
+      estadoAuditoria.procedimiento.resultado = evento.target.value;
+    }
+  });
+
+  iniciarNuevoIntentoAuditoria();
+}
+
+function iniciarNuevoIntentoAuditoria() {
+  const opcionesT1 = [1000000, 2000000, 4000000, 8000000]
+    .filter(valor => valor !== ultimoT1Auditoria);
+  const t1 = elegir(opcionesT1.length ? opcionesT1 : [1000000, 2000000, 4000000, 8000000]);
+  ultimoT1Auditoria = t1;
+
+  const exponente = Math.floor(Math.log2(t1));
+  const exponenteUlp = exponente - 23;
+  const ulp = 2 ** exponenteUlp;
+  const baseBenchmark = elegir([2 ** 24, 2 ** 25, 2 ** 26]);
+  const ulpBenchmark = ulpFloat32(baseBenchmark);
+  const incremento = ulpBenchmark / 4;
+  const resultadoFloat32 = Math.fround(baseBenchmark + incremento);
+  const varianteCodigo = elegir(["compensacion", "redondeo"]);
+
+  estadoAuditoria = {
+    procedimiento: {
+      t1,
+      exponente,
+      exponenteUlp,
+      ulp,
+      pasoErroneo: "paso-4",
+      pasoSeleccionado: "",
+      correccion: "",
+      resultado: "",
+      validado: false,
+      puntos: 0,
+      mensaje: ""
+    },
+    codigo: {
+      ...crearBugKahan(varianteCodigo),
+      lineaSeleccionada: "",
+      parche: "",
+      validado: false,
+      puntos: 0,
+      mensaje: ""
+    },
+    diagnostico: {
+      base: baseBenchmark,
+      incremento,
+      ulp: ulpBenchmark,
+      resultadoFloat32,
+      errorMostrado: Math.abs(resultadoFloat32 - Math.fround(baseBenchmark)),
+      seleccion: "",
+      validado: false,
+      puntos: 0,
+      mensaje: ""
+    }
+  };
+
+  renderizarAuditoriaErrores();
+}
+
+function crearBugKahan(tipo) {
+  const lineasBase = [
+    { id: "suma-inicial", codigo: "let suma = 0;" },
+    { id: "compensacion-inicial", codigo: "let compensacion = 0;" },
+    { id: "bucle", codigo: "for (const valor of datos) {" },
+    { id: "corregido", codigo: "  const corregido = Math.fround(valor - compensacion);" },
+    { id: "siguiente", codigo: "  const siguiente = Math.fround(suma + corregido);" },
+    { id: "compensacion", codigo: "  compensacion = Math.fround(Math.fround(siguiente - suma) - corregido);" },
+    { id: "actualizar-suma", codigo: "  suma = siguiente;" },
+    { id: "fin-bucle", codigo: "}" }
+  ];
+
+  if (tipo === "compensacion") {
+    lineasBase[5].codigo = "  compensacion = Math.fround(Math.fround(siguiente - suma) + corregido);";
+    return {
+      tipo,
+      lineaIncorrecta: "compensacion",
+      lineas: lineasBase,
+      parcheCorrecto: "restar",
+      opciones: [
+        { id: "restar", codigo: "compensacion = Math.fround(Math.fround(siguiente - suma) - corregido);" },
+        { id: "sumar", codigo: "compensacion = Math.fround(Math.fround(siguiente - suma) + corregido);" },
+        { id: "diferencia", codigo: "compensacion = Math.fround(suma - siguiente);" }
+      ],
+      explicacion: "La compensación representa el residuo perdido. Debe restarse del siguiente valor; cambiar el signo añade el residuo en vez de corregirlo."
+    };
+  }
+
+  lineasBase[4].codigo = "  const siguiente = suma + corregido;";
+  return {
+    tipo,
+    lineaIncorrecta: "siguiente",
+    lineas: lineasBase,
+    parcheCorrecto: "redondear",
+    opciones: [
+      { id: "redondear", codigo: "const siguiente = Math.fround(suma + corregido);" },
+      { id: "entero", codigo: "const siguiente = Math.round(suma + corregido);" },
+      { id: "redondear-solo-suma", codigo: "const siguiente = Math.fround(suma) + corregido;" }
+    ],
+    explicacion: "JavaScript suma en float64. Para simular float32, cada suma parcial debe redondearse con Math.fround; Math.round no simula coma flotante."
+  };
+}
+
+function renderizarAuditoriaErrores() {
+  const contenedor = $("auditoriaErrores");
+  if (!contenedor || !estadoAuditoria) return;
+
+  const puntos = estadoAuditoria.procedimiento.puntos +
+    estadoAuditoria.codigo.puntos +
+    estadoAuditoria.diagnostico.puntos;
+
+  $("puntajeAuditoria").textContent = `Puntaje: ${puntos} / 30`;
+  contenedor.innerHTML =
+    renderizarAuditoriaProcedimiento() +
+    renderizarAuditoriaCodigo() +
+    renderizarAuditoriaDiagnostico();
+}
+
+function renderizarAuditoriaProcedimiento() {
+  const estado = estadoAuditoria.procedimiento;
+  const pasos = [
+    `La base es t₁ = ${fmtLargo(estado.t1)} s y cumple 2^${estado.exponente} ≤ t₁ < 2^${estado.exponente + 1}; por eso e = ${estado.exponente}.`,
+    "En float32, el espacio entre números cercanos a t₁ se calcula con ulp(t₁) = 2^(e − 23).",
+    `Al sustituir el exponente: e − 23 = ${estado.exponente} − 23 = ${estado.exponenteUlp}.`,
+    `Entonces, ulp(t₁) = 2^(${estado.exponenteUlp}) = ${fmtLargo(estado.ulp * 2)} s.`
+  ];
+
+  const tarjetas = pasos.map((texto, indice) => {
+    const id = `paso-${indice + 1}`;
+    let clase = estado.pasoSeleccionado === id ? "is-selected" : "";
+    if (estado.validado) {
+      clase = id === estado.pasoErroneo ? "is-incorrect" : "is-correct";
+    }
+    return `
+      <button type="button" class="audit-step-card ${clase}" data-audit-step="${id}"
+        aria-pressed="${estado.pasoSeleccionado === id}" ${estado.validado ? "disabled" : ""}>
+        <span class="badge bg-primary me-2">Paso ${indice + 1}</span>${texto}
+      </button>`;
+  }).join("");
+
+  const selector = estado.pasoSeleccionado ? `
+    <div class="mt-3">
+      <label class="form-label fw-semibold" for="correccionPasoAuditoria">¿Cómo corregirías ese paso?</label>
+      <select class="form-select" id="correccionPasoAuditoria" ${estado.validado ? "disabled" : ""}>
+        <option value="">Selecciona una corrección</option>
+        <option value="ulp-correcto" ${estado.correccion === "ulp-correcto" ? "selected" : ""}>
+          Usar 2^(e − 23) = ${fmtLargo(estado.ulp)} s
+        </option>
+        <option value="ulp-signo" ${estado.correccion === "ulp-signo" ? "selected" : ""}>
+          Usar 2^(23 − e)
+        </option>
+        <option value="ulp-exponente" ${estado.correccion === "ulp-exponente" ? "selected" : ""}>
+          Usar 2^(e + 23)
+        </option>
+      </select>
+      <label class="form-label fw-semibold mt-3" for="resultadoCorregidoAuditoria">Escribe el ulp corregido en segundos</label>
+      <input type="number" step="any" class="form-control" id="resultadoCorregidoAuditoria"
+        value="${escaparHTML(estado.resultado)}" placeholder="Ingresa el valor de la corrección"
+        ${estado.validado ? "disabled" : ""}>
+      ${estado.mensaje ? `<div class="small text-warning mt-2">${estado.mensaje}</div>` : ""}
+      ${!estado.validado ? `
+        <button type="button" class="btn btn-primary mt-3" data-audit-action="validar-procedimiento">
+          Validar corrección
+        </button>
+      ` : ""}
+    </div>
+  ` : `<p class="small text-secondary mt-3 mb-0">Selecciona la tarjeta que contiene el error.</p>`;
+
+  return `
+    <article class="panel">
+      <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-3">
+        <div><span class="badge bg-light text-primary border">1 · 10 puntos</span>
+          <h4 class="h5 fw-bold mt-2 mb-1">Encuentra el paso con error</h4>
+          <p class="small text-secondary mb-0">Revisa el cálculo del espaciado ulp en float32.</p>
+        </div>
+        ${estado.validado ? `<span class="badge ${estado.puntos === 10 ? "bg-success" : "bg-warning text-dark"}">${estado.puntos} / 10</span>` : ""}
+      </div>
+      <div class="d-grid gap-2">${tarjetas}</div>
+      ${selector}
+      ${estado.validado ? `
+        <div class="alert ${estado.puntos === 10 ? "alert-success" : "alert-warning"} mt-3 mb-0">
+          <strong>${estado.puntos === 10 ? "¡Correcto!" : `Puntaje: ${estado.puntos} / 10.`}</strong>
+          Detección: ${estado.deteccionCorrecta ? "correcta" : "incorrecta"}.
+          Fórmula: ${estado.formulaCorrecta ? "correcta" : "incorrecta"}.
+          Valor final: ${estado.resultadoCorrecto ? "correcto" : "incorrecto"}.
+          El paso 4 duplicó el resultado. Como e − 23 = ${estado.exponenteUlp},
+          ulp(t₁) = 2^(${estado.exponenteUlp}) = ${fmtLargo(estado.ulp)} s.
+        </div>
+      ` : ""}
+    </article>`;
+}
+
+function renderizarAuditoriaCodigo() {
+  const estado = estadoAuditoria.codigo;
+  const lineas = estado.lineas.map((linea, indice) => {
+    let clase = estado.lineaSeleccionada === linea.id ? "is-selected" : "";
+    if (estado.validado) {
+      clase = linea.id === estado.lineaIncorrecta ? "is-incorrect" : "is-correct";
+    }
+    return `
+      <button type="button" class="audit-code-line ${clase}" data-audit-line="${linea.id}"
+        aria-pressed="${estado.lineaSeleccionada === linea.id}" ${estado.validado ? "disabled" : ""}>
+        <span class="audit-code-number">${indice + 1}</span><code>${escaparHTML(linea.codigo)}</code>
+      </button>`;
+  }).join("");
+
+  const opciones = estado.opciones.map(opcion => `
+    <option value="${opcion.id}" ${estado.parche === opcion.id ? "selected" : ""}>
+      ${escaparHTML(opcion.codigo)}
+    </option>`).join("");
+
+  return `
+    <article class="panel">
+      <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-3">
+        <div><span class="badge bg-light text-primary border">2 · 10 puntos</span>
+          <h4 class="h5 fw-bold mt-2 mb-1">Depuración de algoritmo JavaScript</h4>
+          <p class="small text-secondary mb-0">Selecciona la línea defectuosa y elige su reemplazo.</p>
+        </div>
+        ${estado.validado ? `<span class="badge ${estado.puntos === 10 ? "bg-success" : "bg-warning text-dark"}">${estado.puntos} / 10</span>` : ""}
+      </div>
+      <div class="mb-3" aria-label="Fragmento del método de suma Kahan">
+        ${lineas}
+      </div>
+      ${estado.lineaSeleccionada ? `
+        <label class="form-label fw-semibold" for="parcheCodigoAuditoria">Reemplazo de la línea seleccionada</label>
+        <select class="form-select" id="parcheCodigoAuditoria" ${estado.validado ? "disabled" : ""}>
+          <option value="">Selecciona un reemplazo</option>${opciones}
+        </select>
+        ${estado.mensaje ? `<div class="small text-warning mt-2">${estado.mensaje}</div>` : ""}
+        ${!estado.validado ? `
+          <button type="button" class="btn btn-primary mt-3" data-audit-action="validar-codigo">
+            Validar corrección
+          </button>
+        ` : ""}
+      ` : `<p class="small text-secondary mb-0">Haz clic en el número de la línea que revisarías.</p>`}
+      ${estado.validado ? `
+        <div class="alert ${estado.puntos === 10 ? "alert-success" : "alert-warning"} mt-3 mb-0">
+          <strong>${estado.puntos === 10 ? "¡Bug corregido!" : `Puntaje: ${estado.puntos} / 10.`}</strong>
+          Detección de línea: ${estado.deteccionCorrecta ? "correcta" : "incorrecta"}.
+          Reemplazo: ${estado.correccionCorrecta ? "correcto" : "incorrecto"}.
+          ${estado.explicacion}
+        </div>
+      ` : ""}
+    </article>`;
+}
+
+function renderizarAuditoriaDiagnostico() {
+  const estado = estadoAuditoria.diagnostico;
+  const base = fmtLargo(estado.base);
+  const incremento = fmtLargo(estado.incremento);
+  const resultado = fmtLargo(estado.resultadoFloat32);
+
+  return `
+    <article class="panel">
+      <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-3">
+        <div><span class="badge bg-light text-primary border">3 · 10 puntos</span>
+          <h4 class="h5 fw-bold mt-2 mb-1">Diagnóstico de un resultado sospechoso</h4>
+          <p class="small text-secondary mb-0">¿Por qué esta tabla informa una diferencia de cero?</p>
+        </div>
+        ${estado.validado ? `<span class="badge ${estado.puntos === 10 ? "bg-success" : "bg-warning text-dark"}">${estado.puntos} / 10</span>` : ""}
+      </div>
+      <div class="table-responsive mb-3">
+        <table class="table data-table align-middle mb-0">
+          <thead><tr><th>Dato</th><th class="num">Valor</th></tr></thead>
+          <tbody>
+            <tr><th>Base x</th><td class="num">${base}</td></tr>
+            <tr><th>Cambio δ</th><td class="num">${incremento}</td></tr>
+            <tr><th>Resultado float32</th><td class="num">${resultado}</td></tr>
+            <tr><th>Diferencia mostrada frente a x</th><td class="num">${fmtLargo(estado.errorMostrado)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <label class="form-label fw-semibold" for="diagnosticoAuditoria">Elige el diagnóstico</label>
+      <select class="form-select" id="diagnosticoAuditoria" ${estado.validado ? "disabled" : ""}>
+        <option value="">Selecciona una explicación</option>
+        <option value="absorcion" ${estado.seleccion === "absorcion" ? "selected" : ""}>
+          δ es menor que ½ ulp(x), así que float32 lo pierde; además, la referencia usa x y no x + δ.
+        </option>
+        <option value="escala" ${estado.seleccion === "escala" ? "selected" : ""}>
+          La escala logarítmica convierte cualquier diferencia pequeña en cero.
+        </option>
+        <option value="desbordamiento" ${estado.seleccion === "desbordamiento" ? "selected" : ""}>
+          Float32 se desbordó porque x es demasiado grande para representarse.
+        </option>
+      </select>
+      ${estado.mensaje ? `<div class="small text-warning mt-2">${estado.mensaje}</div>` : ""}
+      ${!estado.validado ? `
+        <button type="button" class="btn btn-primary mt-3" data-audit-action="validar-diagnostico">
+          Validar diagnóstico
+        </button>
+      ` : ""}
+      ${estado.validado ? `
+        <div class="alert ${estado.puntos === 10 ? "alert-success" : "alert-warning"} mt-3 mb-0">
+          <strong>${estado.puntos === 10 ? "Diagnóstico correcto." : `Puntaje: ${estado.puntos} / 10.`}</strong>
+          El salto float32 cerca de x = ${base} es ${fmtLargo(estado.ulp)}. Como δ = ${incremento} es menor que la mitad de ese salto, la suma se redondea a x. El error real respecto de x + δ es ${incremento}, no cero.
+        </div>
+      ` : ""}
+    </article>`;
+}
+
+function validarProcedimientoAuditado() {
+  const estado = estadoAuditoria.procedimiento;
+  if (!estado.pasoSeleccionado || !estado.correccion || estado.resultado.trim() === "") {
+    estado.mensaje = "Selecciona un paso y una corrección, e ingresa el valor final.";
+    renderizarAuditoriaErrores();
+    return;
+  }
+
+  const resultado = Number(estado.resultado);
+  const resultadoCorrecto = Number.isFinite(resultado) &&
+    Math.abs(resultado - estado.ulp) <= Math.max(1e-12, Math.abs(estado.ulp) * 1e-8);
+  const identificoError = estado.pasoSeleccionado === estado.pasoErroneo;
+  const eligioCorreccion = estado.correccion === "ulp-correcto";
+
+  estado.puntos = (identificoError ? 4 : 0) +
+    (identificoError && eligioCorreccion ? 3 : 0) +
+    (resultadoCorrecto ? 3 : 0);
+  estado.deteccionCorrecta = identificoError;
+  estado.formulaCorrecta = identificoError && eligioCorreccion;
+  estado.resultadoCorrecto = resultadoCorrecto;
+  estado.validado = true;
+  estado.mensaje = "";
+  renderizarAuditoriaErrores();
+}
+
+function validarCodigoAuditado() {
+  const estado = estadoAuditoria.codigo;
+  if (!estado.lineaSeleccionada || !estado.parche) {
+    estado.mensaje = "Selecciona una línea y un reemplazo antes de validar.";
+    renderizarAuditoriaErrores();
+    return;
+  }
+
+  const identificoBug = estado.lineaSeleccionada === estado.lineaIncorrecta;
+  const eligioParche = estado.parche === estado.parcheCorrecto;
+  estado.puntos = (identificoBug ? 4 : 0) + (identificoBug && eligioParche ? 6 : 0);
+  estado.deteccionCorrecta = identificoBug;
+  estado.correccionCorrecta = identificoBug && eligioParche;
+  estado.validado = true;
+  estado.mensaje = "";
+  renderizarAuditoriaErrores();
+}
+
+function validarDiagnosticoAuditado() {
+  const estado = estadoAuditoria.diagnostico;
+  if (!estado.seleccion) {
+    estado.mensaje = "Selecciona una explicación antes de validar.";
+    renderizarAuditoriaErrores();
+    return;
+  }
+
+  estado.puntos = estado.seleccion === "absorcion" ? 10 : 0;
+  estado.validado = true;
+  estado.mensaje = "";
+  renderizarAuditoriaErrores();
+}
+
+function escaparHTML(texto) {
+  return String(texto).replace(/[&<>"']/g, caracter => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[caracter]);
 }

@@ -198,3 +198,103 @@
 .transition-all {
   transition: all 0.25s ease-in-out;
 }
+
+.audit-step-card {
+  width: 100%;
+  padding: 1rem 1.1rem;
+  color: var(--ink);
+  text-align: left;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.audit-step-card:hover,
+.audit-step-card.is-selected {
+  border-color: var(--brand-wine);
+  background: var(--brand-wine-soft);
+  box-shadow: var(--shadow-sm);
+}
+
+.audit-step-card:focus-visible,
+.audit-code-line:focus-visible {
+  outline: 3px solid var(--brand-wine);
+  outline-offset: 2px;
+}
+
+.audit-step-card.is-correct {
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+}
+
+.audit-step-card.is-incorrect {
+  border-color: var(--signal-border);
+  background: var(--signal-soft);
+}
+
+.audit-code-line {
+  display: flex;
+  width: 100%;
+  gap: 0.8rem;
+  padding: 0.45rem 0.7rem;
+  color: #e2e8f0;
+  text-align: left;
+  background: #172033;
+  border: 1px solid #29364d;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.audit-code-line:first-child {
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+}
+
+.audit-code-line:last-child {
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+}
+
+.audit-code-line:hover,
+.audit-code-line.is-selected {
+  color: #fff;
+  background: #29364d;
+  border-color: #d17b77;
+}
+
+.audit-code-line.is-correct {
+  background: #14532d;
+  border-color: #34d399;
+}
+
+.audit-code-line.is-incorrect {
+  background: #78350f;
+  border-color: #fbbf24;
+}
+
+.audit-code-number {
+  flex: 0 0 1.5rem;
+  color: #fda4af;
+  text-align: right;
+  user-select: none;
+}
+
+.audit-code-line code {
+  color: inherit;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 575px) {
+  .audit-step-card {
+    padding: 0.85rem;
+  }
+
+  .audit-code-line {
+    font-size: 0.75rem;
+  }
+}

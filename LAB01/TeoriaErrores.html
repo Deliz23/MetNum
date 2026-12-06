@@ -583,6 +583,23 @@
 
           </div>
         </div>
+
+        <div class="mt-5 pt-4 border-top">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div>
+              <span class="section-badge">Nueva modalidad</span>
+              <h3 class="h4 fw-bold mt-2 mb-1">Auditoría y Corrección de Errores</h3>
+              <p class="text-secondary mb-0">Encuentra un paso incorrecto, corrige código y analiza un resultado sospechoso.</p>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+              <span id="puntajeAuditoria" class="badge bg-light text-primary border fs-6">Puntaje: 0 / 30</span>
+              <button type="button" class="btn btn-primary btn-sm" id="btnNuevoAuditoria">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Nuevo intento
+              </button>
+            </div>
+          </div>
+          <div id="auditoriaErrores" class="d-flex flex-column gap-4" aria-live="polite"></div>
+        </div>
       </div>
     </section>
 
