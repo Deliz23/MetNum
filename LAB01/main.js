@@ -41,6 +41,13 @@ function fmtAuto(n) {
   return n.toLocaleString("es-PE", { maximumSignificantDigits: 10 });
 }
 
+function fmtPorcentaje(proporcion) {
+  return `${(proporcion * 100).toLocaleString("es-PE", {
+    maximumSignificantDigits: 4,
+    useGrouping: false
+  })} %`;
+}
+
 // Notación científica con superíndice (para insertar como HTML)
 function sciHTML(n, decimales = 2) {
   if (n === 0) return "0";
@@ -402,24 +409,25 @@ function leerParametros() {
   const N = Number($("calcN").value);
   const base = Number($("calcBase").value);
   const maxVar = Number($("calcVar").value);
-  const tol = Number($("calcTol").value);
+  const tolPercent = Number($("calcTol").value);
+  const tol = tolPercent / 100;
 
   const problemas = [];
 
   if (!Number.isInteger(N) || N < 1 || N > 1000000) {
-    problemas.push("N debe ser un entero entre 1 y 1,000,000.");
+    problemas.push("El número de mediciones debe ser un entero entre 1 y 1,000,000.");
   }
 
   if (!Number.isFinite(base) || base <= 0) {
-    problemas.push("La latencia base debe ser positiva.");
+    problemas.push("El valor promedio debe ser mayor que cero.");
   }
 
   if (!Number.isFinite(maxVar) || maxVar < 0) {
-    problemas.push("La variación máxima no puede ser negativa.");
+    problemas.push("El cambio máximo no puede ser negativo.");
   }
 
-  if (!Number.isFinite(tol) || tol <= 0) {
-    problemas.push("La tolerancia debe ser mayor que cero.");
+  if (!Number.isFinite(tolPercent) || tolPercent <= 0 || tolPercent > 100) {
+    problemas.push("El error máximo permitido debe ser mayor que 0 y no superar 100 %.");
   }
 
   const caja = $("calcError");
@@ -445,13 +453,13 @@ function ejecutarCalculadora() {
   const referencia = medir(() => sumaNeumaier64(datos.v64));
 
   const metodos = [
-    { id: "f32", nombre: "Float32 directa", ...medir(() => sumaFloat32(datos.v32)) },
-    { id: "f64", nombre: "Float64 directa", ...medir(() => sumaFloat64(datos.v64)) },
+    { id: "f32", nombre: "Suma normal (float32)", ...medir(() => sumaFloat32(datos.v32)) },
+    { id: "f64", nombre: "Suma normal (float64)", ...medir(() => sumaFloat64(datos.v64)) },
     { id: "kahan", nombre: "Kahan (float32)", ...medir(() => sumaKahan32(datos.v32)) },
     { id: "pares", nombre: "Por pares (float32)", ...medir(() => sumaPares32(datos.v32)) },
     {
       id: "centrados",
-      nombre: "Datos centrados (float32)",
+      nombre: "Base por separado (float32)",
       ...medir(() => Math.fround(Math.fround(p.N * p.base) + sumaFloat32(datos.d32)))
     }
   ];
@@ -466,7 +474,7 @@ function ejecutarCalculadora() {
 
   const filaReferencia = {
     id: "ref",
-    nombre: "Referencia (Neumaier, float64)",
+    nombre: "Referencia (float64)",
     valor: S,
     ms: referencia.ms,
     errorAbs: 0,
@@ -509,13 +517,13 @@ function pintarTabla(filas) {
 
     const errorAbs = document.createElement("td");
     errorAbs.className = "num";
-    errorAbs.textContent = m.esReferencia ? "—" : fmtAuto(m.errorAbs);
+    errorAbs.textContent = m.esReferencia ? "—" : fmtLargo(m.errorAbs, 8);
 
     const errorRel = document.createElement("td");
     errorRel.className = "num";
 
     if (m.esReferencia) errorRel.textContent = "—";
-    else errorRel.innerHTML = sciHTML(m.errorRel);
+    else errorRel.textContent = fmtPorcentaje(m.errorRel);
 
     const tiempo = document.createElement("td");
     tiempo.className = "num";
@@ -559,64 +567,39 @@ function pintarDiagnostico(p, metodos, S) {
 
   const directa = metodos.find(m => m.id === "f32");
   const ulp = ulpFloat32(S);
-  const cota = p.N * U32 * S;
+  const limitePercent = fmtPorcentaje(p.tol);
 
   const items = [];
 
-  // 1. Situación de la suma directa
+  // Compare the simplest method with the limit selected by the learner.
   if (directa.cumple) {
     items.push({
       clase: "is-ok",
-      html: `<strong>La suma directa en float32 cumple la tolerancia.</strong> Su error relativo es ` +
-        `${sciHTML(directa.errorRel)}; con estos parámetros el redondeo no llega a acumularse lo suficiente.`
+      html: `<strong>La suma normal está dentro del límite.</strong> Su diferencia es ` +
+        `${fmtPorcentaje(directa.errorRel)} y el máximo permitido es ${limitePercent}.`
     });
   } else {
-    const veces = directa.errorRel / U32;
-
     items.push({
       clase: "is-warn",
-      html: `<strong>La suma directa en float32 excede la tolerancia.</strong> Su error relativo es ` +
-        `${sciHTML(directa.errorRel)}, unas ${fmtLargo(veces, 3)} veces la unidad de redondeo ` +
-        `<em>u</em> ≈ 5.96 × 10<sup>−8</sup>. El error absoluto es de ${fmtAuto(directa.errorAbs)} μs.`
+      html: `<strong>La suma normal supera el límite.</strong> Su diferencia es ` +
+        `${fmtPorcentaje(directa.errorRel)} y el máximo permitido es ${limitePercent}.`
     });
   }
-
-  // 2. Resolución de float32 a esa magnitud
-  const margen = p.maxVar <= ulp / 2 ? "no supera" : "supera";
 
   items.push({
     clase: "",
-    html: `A la magnitud de la suma, float32 solo distingue múltiplos de <strong>${fmtAuto(ulp)} μs</strong>. ` +
-      `Cada suma parcial puede redondearse hasta ${fmtAuto(ulp / 2)} μs, y la variación máxima ` +
-      `δ = ${fmtAuto(p.maxVar)} μs ${margen} ese margen.`
+    html: `Al final de la suma, float32 avanza en saltos de <strong>${fmtAuto(ulp)} μs</strong>. ` +
+      `Por eso, algunos cambios más pequeños pueden desaparecer.`
   });
 
-  // 3. Cota teórica
-  if (cota > 0 && directa.errorAbs > 0) {
-    const porcentaje = (directa.errorAbs / cota) * 100;
-
-    items.push({
-      clase: "",
-      html: `El error observado equivale al <strong>${fmtLargo(porcentaje, 3)} %</strong> de la cota teórica de peor caso. ` +
-        `La cota es segura, pero pesimista: los redondeos reales no siempre se acumulan en el mismo sentido.`
-    });
-  }
-
-  // 4. Mejor alternativa en float32
   const alternativas = metodos.filter(m => ["kahan", "pares", "centrados"].includes(m.id));
   const mejor = alternativas.reduce((a, b) => (b.errorAbs < a.errorAbs ? b : a));
 
-  if (directa.errorAbs > 0 && mejor.errorAbs < directa.errorAbs) {
-    const factor = mejor.errorAbs > 0
-      ? `${fmtLargo(directa.errorAbs / mejor.errorAbs, 3)} veces`
-      : "por completo";
-
-    items.push({
-      clase: "is-ok",
-      html: `<strong>${mejor.nombre}</strong> es la mejor alternativa en float32 (error relativo ` +
-        `${sciHTML(mejor.errorRel)}) y reduce el error ${mejor.errorAbs > 0 ? factor + " respecto a" : factor + " frente a"} la suma directa.`
-    });
-  }
+  items.push({
+    clase: "is-ok",
+    html: `<strong>${mejor.nombre}</strong> obtuvo la menor diferencia entre los métodos probados: ` +
+      `${fmtPorcentaje(mejor.errorRel)}.`
+  });
 
   items.forEach(item => {
     const li = document.createElement("li");
@@ -631,13 +614,13 @@ function descargarCsv() {
 
   const { p, filas } = ultimosResultados;
 
-  const cabecera = ["Método", "Suma (μs)", "Error absoluto (μs)", "Error relativo", "Tiempo (ms)", "Estado"];
+  const cabecera = ["Método", "Suma (μs)", "Diferencia (μs)", "Diferencia relativa (%)", "Tiempo (ms)", "Estado"];
 
   const datos = filas.map(m => [
     m.nombre,
     String(m.valor),
     m.esReferencia ? "" : String(m.errorAbs),
-    m.esReferencia ? "" : String(m.errorRel),
+    m.esReferencia ? "" : String(m.errorRel * 100),
     m.ms.toFixed(4),
     m.esReferencia ? "Referencia" : (m.cumple ? "Cumple" : "Excede")
   ]);
@@ -719,7 +702,7 @@ function calcularSerie({ N, base, maxVar }, puntos = 40) {
     if (i % paso === 0 || i === N) {
       const ref = sRef + cRef;
 
-      serie.x.push(i.toLocaleString("es-PE"));
+      serie.x.push(i);
       serie.f32.push(Math.abs(ref - s32));
       serie.kahan.push(Math.abs(ref - sK));
       serie.f64.push(Math.abs(ref - s64));
@@ -766,7 +749,7 @@ function dibujarGrafico() {
 
       datasets: [
         {
-          label: "Float32 directa",
+          label: "Suma normal (float32)",
           data: limpiar(serie.f32),
           borderColor: "#b8322c",
           backgroundColor: "#b8322c",
@@ -784,7 +767,7 @@ function dibujarGrafico() {
           pointRadius: 2
         },
         {
-          label: "Float64 directa",
+          label: "Suma normal (float64)",
           data: limpiar(serie.f64),
           borderColor: "#5c6b82",
           backgroundColor: "#5c6b82",
@@ -813,24 +796,40 @@ function dibujarGrafico() {
 
         tooltip: {
           callbacks: {
+            title: items => {
+              const cantidad = serie.x[items[0].dataIndex];
+              return `${cantidad.toLocaleString("es-PE")} mediciones`;
+            },
             label: ctx =>
               ctx.parsed.y === null
-                ? `${ctx.dataset.label}: sin error`
-                : `${ctx.dataset.label}: ${fmtAuto(ctx.parsed.y)} μs`
+                ? `${ctx.dataset.label}: diferencia 0 μs`
+                : `${ctx.dataset.label}: diferencia de ${fmtLargo(ctx.parsed.y, 5)} μs`
           }
         }
       },
 
       scales: {
         x: {
-          title: { display: true, text: "Muestras acumuladas" },
-          grid: { display: false }
+          title: { display: true, text: "Mediciones sumadas" },
+          grid: { display: false },
+          ticks: {
+            autoSkip: true,
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            callback: value => {
+              const cantidad = serie.x[Number(value)];
+              return cantidad >= 1000
+                ? `${(cantidad / 1000).toLocaleString("es-PE")} mil`
+                : cantidad;
+            }
+          }
         },
 
         y: {
           type: logaritmica ? "logarithmic" : "linear",
           beginAtZero: !logaritmica,
-          title: { display: true, text: "Error absoluto (μs)" },
+          title: { display: true, text: "Diferencia con la referencia (μs)" },
+          ticks: { callback: value => fmtLargo(Number(value), 4) },
           grid: { color: "#e3e8f0" }
         }
       }
@@ -1747,6 +1746,7 @@ function renderizarPreguntaTeorica() {
   if (!contenedor) return;
 
   const total = bancoPreguntasTeoricas.length;
+  const esUltimaPregunta = indiceTeoriaActual === total - 1;
 
   const q = bancoPreguntasTeoricas[indiceTeoriaActual];
   const seleccionadas = respuestasTeoria[q.id] || {};
@@ -1813,6 +1813,11 @@ function renderizarPreguntaTeorica() {
           <button type="button" class="btn btn-primary" id="btnComprobarTeoria">
             <i class="bi bi-check2-circle me-1"></i>Comprobar Respuestas
           </button>
+        ` : esUltimaPregunta ? `
+          <a href="#ejercicios" class="btn btn-success">
+            Finalizar y continuar a los problemas prácticos
+            <i class="bi bi-arrow-right ms-1"></i>
+          </a>
         ` : `
           <button type="button" class="btn btn-success" id="btnSiguienteTeoria">
             Siguiente Pregunta <i class="bi bi-arrow-right ms-1"></i>

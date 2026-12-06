@@ -1,6 +1,11 @@
 
 @import "../shared/base.css";
 
+#test-teorico,
+#ejercicios {
+  scroll-margin-top: 5.5rem;
+}
+
 /* ===================================================
    MEJORAS PEDAGÓGICAS PARA LA SECCIÓN DE EJERCICIOS
    - Navegación libre por pestañas (Opción B)

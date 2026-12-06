@@ -63,7 +63,7 @@
             <li class="nav-item"><a href="#caso-practico" class="nav-link">Caso Práctico</a></li>
             <li class="nav-item"><a href="#calculadora" class="nav-link">Calculadora</a></li>
             <li class="nav-item"><a href="#grafico" class="nav-link">Gráfica</a></li>
-            <li class="nav-item"><a href="#ejercicios" class="nav-link">Autoevaluación</a></li>
+            <li class="nav-item"><a href="#test-teorico" class="nav-link">Autoevaluación</a></li>
 
           </ul>
         </div>
@@ -148,15 +148,15 @@
         <dl class="sources">
           <div>
             <dt>Error inherente</dt>
-            <dd>Viene de los datos: mediciones de un sensor, constantes con pocas cifras, parámetros estimados.</dd>
+            <dd>Ya está en los datos antes de calcular. Por ejemplo, un sensor puede medir 20.1 °C aunque la temperatura real sea 20.14 °C.</dd>
           </div>
           <div>
             <dt>Error de truncamiento</dt>
-            <dd>Aparece al sustituir un proceso infinito por uno finito: cortar una serie, aproximar una derivada con una diferencia.</dd>
+            <dd>Aparece cuando usamos una versión más corta o sencilla de un cálculo. Por ejemplo, aproximar una curva con solo unos pocos términos.</dd>
           </div>
           <div>
             <dt>Error de redondeo</dt>
-            <dd>Se produce porque el computador guarda un número finito de bits. Es el protagonista de esta página.</dd>
+            <dd>Aparece porque el computador guarda una cantidad limitada de cifras. Por eso algunos números se almacenan aproximados.</dd>
           </div>
         </dl>
 
@@ -166,31 +166,50 @@
           <article class="concept">
             <h3>Error absoluto</h3>
             <p>
-              Diferencia entre el valor exacto <em>x</em> y su aproximación
-              <em>x̃</em>. Conserva las unidades de la magnitud medida.
+              Mide cuánto se separa el resultado aproximado del valor exacto.
+              <em>x</em> es el valor exacto y <em>x̃</em> es el valor aproximado.
+              El error conserva las mismas unidades que el dato.
             </p>
             <div class="math-box"><div id="math-ea"></div></div>
+            <p class="small text-secondary mt-3 mb-0">
+              <strong>Ejemplo:</strong> si el valor exacto es 10 y calculamos 9.8,
+              el error absoluto es |10 − 9.8| = 0.2.
+            </p>
           </article>
 
           <article class="concept">
             <h3>Error relativo y porcentual</h3>
             <p>
-              Compara el error con el tamaño del valor. Un error de 1&nbsp;μs es
-              enorme sobre 2&nbsp;μs y despreciable sobre 10<sup>9</sup>&nbsp;μs.
+              Compara el error absoluto con el tamaño del valor exacto. Así
+              podemos juzgar si la diferencia es grande o pequeña para ese caso.
+              Para expresarlo como porcentaje, multiplicamos por 100.
             </p>
             <div class="math-box"><div id="math-er"></div></div>
+            <p class="small text-secondary mt-3 mb-0">
+              <strong>Ejemplo:</strong> un error de 0.2 respecto a un valor exacto
+              de 10 equivale a 0.02, es decir, 2 %. Si el valor exacto es cero,
+              no se puede calcular el error relativo; usamos el absoluto.
+            </p>
           </article>
 
           <article class="concept">
             <h3>Absorción numérica</h3>
             <p>
-              Si un sumando es menor que la mitad del espaciado entre números
-              representables (<em>ulp</em>), la suma no cambia.
+              A veces, al sumar una cantidad pequeña a otra mucho mayor, el
+              resultado guardado no cambia: la cantidad pequeña se pierde al
+              redondear.
             </p>
             <div class="math-box">
               <div id="math-abs"></div>
               <div id="math-ulp"></div>
             </div>
+            <p class="small text-secondary mt-3 mb-0">
+              <strong>Cómo leerlo:</strong> <em>δ</em> es lo que sumamos;
+              <em>ulp(x)</em> es el salto entre números que el computador puede
+              guardar cerca de <em>x</em>; <em>fl</em> representa el resultado
+              redondeado. Por ejemplo, en float32, sumar 1 a 16&nbsp;777&nbsp;216
+              puede dejar el mismo número: cerca de ese valor, el salto es 2.
+            </p>
           </article>
 
         </div>
@@ -201,9 +220,17 @@
           <div class="col-lg-6">
             <h3 class="subhead">Coma flotante IEEE 754</h3>
             <p class="text-secondary">
-              JavaScript trabaja con <em>float64</em>. La página simula
-              <em>float32</em> con <code>Math.fround</code>, que redondea cada
-              resultado a 24 bits de precisión.
+              Es una forma estándar de guardar números aproximados. JavaScript
+              usa <em>float64</em>; en esta página también simulamos
+              <em>float32</em> con <code>Math.fround</code>. Float64 guarda más
+              cifras útiles, mientras que float32 ocupa menos espacio.
+            </p>
+            <p class="small text-secondary">
+              En la tabla, <em>p</em> indica cuántos bits se usan para la
+              precisión. El épsilon de máquina mide el salto entre 1 y el
+              siguiente número representable; <em>u</em> es una medida del
+              máximo error relativo de redondeo habitual. En la práctica, float32
+              ofrece cerca de 7 cifras decimales fiables y float64 cerca de 15–16.
             </p>
 
             <div class="table-responsive">
@@ -212,27 +239,39 @@
                 <thead>
                   <tr>
                     <th scope="col">Característica</th>
-                    <th scope="col" class="num">float32</th>
-                    <th scope="col" class="num">float64</th>
+                    <th scope="col" class="num">float32 (menos cifras)</th>
+                    <th scope="col" class="num">float64 (más cifras)</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr><th scope="row">Bits (signo / exponente / fracción)</th><td class="num">1 / 8 / 23</td><td class="num">1 / 11 / 52</td></tr>
-                  <tr><th scope="row">Precisión <em>p</em> (bits)</th><td class="num">24</td><td class="num">53</td></tr>
-                  <tr><th scope="row">Épsilon de máquina 2<sup>1−p</sup></th><td class="num">≈ 1.19 × 10<sup>−7</sup></td><td class="num">≈ 2.22 × 10<sup>−16</sup></td></tr>
-                  <tr><th scope="row">Unidad de redondeo <em>u</em> = 2<sup>−p</sup></th><td class="num">≈ 5.96 × 10<sup>−8</sup></td><td class="num">≈ 1.11 × 10<sup>−16</sup></td></tr>
+                  <tr><th scope="row">Precisión <em>p</em> (bits significativos)</th><td class="num">24</td><td class="num">53</td></tr>
+                  <tr><th scope="row">Épsilon de máquina (salto cerca de 1)</th><td class="num">≈ 1.19 × 10<sup>−7</sup></td><td class="num">≈ 2.22 × 10<sup>−16</sup></td></tr>
+                  <tr><th scope="row">Unidad de redondeo <em>u</em> (aprox. máximo error relativo)</th><td class="num">≈ 5.96 × 10<sup>−8</sup></td><td class="num">≈ 1.11 × 10<sup>−16</sup></td></tr>
                   <tr><th scope="row">Cifras decimales fiables</th><td class="num">≈ 7</td><td class="num">≈ 15–16</td></tr>
-                  <tr><th scope="row">Valor máximo</th><td class="num">≈ 3.40 × 10<sup>38</sup></td><td class="num">≈ 1.80 × 10<sup>308</sup></td></tr>
+                  <tr><th scope="row">Mayor valor finito aproximado</th><td class="num">≈ 3.40 × 10<sup>38</sup></td><td class="num">≈ 1.80 × 10<sup>308</sup></td></tr>
                 </tbody>
               </table>
             </div>
+            <p class="small text-secondary mt-2 mb-0">
+              <strong>Idea clave:</strong> más cifras no significa que todo
+              número se guarde exactamente; significa que el redondeo suele ser
+              menor.
+            </p>
           </div>
 
           <div class="col-lg-6">
             <h3 class="subhead">Cómo crece el error al sumar <em>n</em> términos</h3>
             <p class="text-secondary">
-              Cotas de peor caso para el error de una suma, con
-              <em>S</em> = Σ|x<sub>i</sub>| y <em>u</em> la unidad de redondeo.
+              Las sumas también redondean resultados intermedios. Estas
+              estimaciones muestran cómo puede crecer el error según el método:
+              <em>n</em> es la cantidad de números, <em>S</em> es la suma de sus
+              valores absolutos y <em>u</em> es la unidad de redondeo del formato.
+            </p>
+            <p class="small text-secondary">
+              Las expresiones son cotas simplificadas bajo las condiciones
+              habituales de redondeo; sirven para comparar métodos, no para
+              predecir exactamente el error de cada cálculo.
             </p>
 
             <div class="table-responsive">
@@ -240,19 +279,25 @@
                 <caption class="visually-hidden">Cotas del error según el método de suma</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Método</th>
-                    <th scope="col" class="num">Cota del error</th>
-                    <th>Cuándo conviene</th>
+                    <th scope="col">Cómo sumamos</th>
+                    <th scope="col" class="num">Estimación del error</th>
+                    <th scope="col">Cuándo puede ayudar</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr><th scope="row">Recursiva</th><td class="num">(<em>n</em>−1)·<em>u</em>·<em>S</em></td><td>Pocos datos o magnitudes parecidas.</td></tr>
-                  <tr><th scope="row">Por pares</th><td class="num">≈ log<sub>2</sub>(<em>n</em>)·<em>u</em>·<em>S</em></td><td>Opción por defecto; sin costo extra.</td></tr>
-                  <tr><th scope="row">Kahan</th><td class="num">≈ 2<em>u</em>·<em>S</em></td><td>Muchos datos y precisión exigida; unas 4 veces más operaciones.</td></tr>
-                  <tr><th scope="row">Datos centrados</th><td class="num">depende de los datos</td><td>Valor base grande con variaciones pequeñas.</td></tr>
+                  <tr><th scope="row">Una tras otra (recursiva)</th><td class="num">≈ (<em>n</em>−1)·<em>u</em>·<em>S</em></td><td>Es la suma habitual; el error puede crecer al añadir muchos valores.</td></tr>
+                  <tr><th scope="row">Por pares</th><td class="num">≈ log<sub>2</sub>(<em>n</em>)·<em>u</em>·<em>S</em></td><td>Para sumar muchos datos, agrupándolos en pares.</td></tr>
+                  <tr><th scope="row">Kahan (compensada)</th><td class="num">≈ 2·<em>u</em>·<em>S</em></td><td>Cuando importa conservar precisión al sumar muchos datos.</td></tr>
+                  <tr><th scope="row">Datos centrados</th><td class="num">Depende de los datos</td><td>Cuando todos los valores tienen una base grande y pequeñas variaciones.</td></tr>
                 </tbody>
               </table>
             </div>
+            <p class="small text-secondary mt-2 mb-0">
+              <strong>Lectura rápida:</strong> en general, sumar por pares o usar
+              Kahan reduce la acumulación de redondeo frente a sumar todo en
+              secuencia. La mejor opción depende de los datos y de la precisión
+              que necesitemos.
+            </p>
           </div>
 
         </div>
@@ -264,40 +309,45 @@
       <div class="container">
         <header class="section-head">
           <span class="section-badge">Caso Práctico</span>
-          <h2>Monitoreo de Latencia y Absorción Numérica</h2>
+          <h2>¿Qué pasa al sumar muchas mediciones?</h2>
           <p>
-            En telemetría, aviónica y servidores de alta concurrencia con arquitecturas de 32 bits, se acumulan millones de mediciones en microsegundos. Cuando un acumulador grande recibe incrementos minúsculos, la precisión finita IEEE 754 puede truncar o absorber por completo los datos.
+            Imagina sumar muchas mediciones de tiempo. Cada una tiene un valor grande y una pequeña variación. Al acumularlas, algunas variaciones pueden perderse por el redondeo.
           </p>
         </header>
 
         <div class="row g-4">
           <div class="col-lg-6">
             <div class="panel h-100">
-              <h3 class="panel-title"><i class="bi bi-cpu text-primary me-2"></i>Modelo Matemático del Sistema</h3>
+              <h3 class="panel-title"><i class="bi bi-cpu text-primary me-2"></i>El ejemplo</h3>
               <p class="text-secondary small">
-                Cada evento aporta una latencia <code>x<sub>i</sub> = base + δ<sub>i</sub></code>, donde la base es de magnitud grande (ej. 1,000,000 μs) y la fluctuación es diminuta (δ<sub>i</sub> ≈ 1 a 2 μs).
+                Sumamos <strong>200&nbsp;000 mediciones</strong> de unos
+                <strong>1&nbsp;000&nbsp;000 μs</strong> cada una. Cada medición
+                cambia un poco: entre 1 y 2 μs.
               </p>
               <div class="p-3 bg-light rounded-3 border mb-3">
-                <div class="fw-bold text-dark small mb-1">Mecanismo de Pérdida por Absorción:</div>
+                <div class="fw-bold text-dark small mb-1">¿Por qué puede perderse un cambio pequeño?</div>
                 <div class="small text-secondary">
-                  Cuando la suma acumulada <code>S</code> excede <code>2²⁴ ≈ 16,777,216</code>, la distancia mínima entre dos números representables (<code>ulp(S)</code>) supera 1.0. Cualquier variación menor a <code>0.5 · ulp(S)</code> desaparece completamente al redondearse al múltiplo más cercano.
+                  Cerca de <strong>16&nbsp;777&nbsp;216</strong>, float32 salta
+                  de 2 en 2. Si sumamos 1, el resultado puede quedarse igual:
+                  ese cambio es demasiado pequeño para guardarse.
                 </div>
               </div>
               <p class="text-secondary small mb-0">
-                A continuación comparamos 5 estrategias algorítmicas de ingeniería para mitigar este error sin incurrir en el costo computacional de hardware de 64 bits.
+                Comparamos distintas formas de sumar y vemos cuál se acerca más
+                al resultado de referencia.
               </p>
             </div>
           </div>
 
           <div class="col-lg-6">
             <div class="panel h-100">
-              <h3 class="panel-title"><i class="bi bi-diagram-3 text-primary me-2"></i>Estrategias Algorítmicas de Suma</h3>
+              <h3 class="panel-title"><i class="bi bi-diagram-3 text-primary me-2"></i>Formas de sumar que compara el simulador</h3>
               <dl class="method-list">
-                <div><dt class="text-danger">1. Float32 directa</dt><dd>Suma secuencial estándar. El error de redondeo crece linealmente: cota O(N·u).</dd></div>
-                <div><dt class="text-primary">2. Kahan (Compensada en float32)</dt><dd>Arrastra el error residual en una variable de compensación. Cota teórica O(2·u).</dd></div>
-                <div><dt class="text-indigo">3. Por Pares (Pairwise)</dt><dd>Divide y vencerás: suma en árbol binario recursivo. Cota reducida a O(log₂N·u).</dd></div>
-                <div><dt class="text-success">4. Datos Centrados (Float32)</dt><dd>Calcula <code>N · base</code> por separado y acumula únicamente las variaciones pequeñas.</dd></div>
-                <div><dt class="text-dark">5. Referencia Neumaier (Float64)</dt><dd>Algoritmo de compensación bidireccional en doble precisión como estándar de exactitud.</dd></div>
+                <div><dt class="text-danger">1. Suma normal (float32)</dt><dd>Suma cada medición una tras otra; algunos cambios pequeños pueden perderse.</dd></div>
+                <div><dt class="text-primary">2. Kahan (float32)</dt><dd>Recuerda parte de lo que se pierde y lo compensa en las siguientes sumas.</dd></div>
+                <div><dt class="text-indigo">3. Suma por pares (float32)</dt><dd>Suma grupos pequeños primero y luego combina sus resultados.</dd></div>
+                <div><dt class="text-success">4. Base por separado (float32)</dt><dd>Suma aparte el valor grande y las pequeñas variaciones.</dd></div>
+                <div><dt class="text-dark">5. Referencia (float64)</dt><dd>Usa más precisión para tener un resultado con el cual comparar.</dd></div>
               </dl>
             </div>
           </div>
@@ -311,9 +361,9 @@
 
         <header class="section-head">
           <span class="section-badge">Calculadora Numérica</span>
-          <h2>Simulador en Vivo</h2>
+          <h2>Prueba distintas formas de sumar</h2>
           <p>
-            Define los parámetros de ingeniería (volumen de muestras <em>N</em>, magnitud base y tolerancia) para evaluar simultáneamente los 5 métodos y medir su exactitud y tiempo de procesamiento.
+            Cambia los datos y compara cuánto se acerca cada método al resultado de referencia.
           </p>
         </header>
 
@@ -324,27 +374,30 @@
 
               <div class="row g-3">
                 <div class="col-md-3 col-sm-6">
-                  <label for="calcN" class="form-label">Muestras (<em>N</em>)</label>
+                  <label for="calcN" class="form-label">Número de mediciones</label>
                   <input type="number" id="calcN" class="form-control" value="200000" min="1" max="1000000" step="10000">
-                  <div class="form-text">De 1 a 1,000,000 lecturas.</div>
+                  <div class="form-text">Cuántos valores vamos a sumar.</div>
                 </div>
 
                 <div class="col-md-3 col-sm-6">
-                  <label for="calcBase" class="form-label">Latencia Base (μs)</label>
+                  <label for="calcBase" class="form-label">Valor promedio (μs)</label>
                   <input type="number" id="calcBase" class="form-control" value="1000000" min="0.000001" step="any">
-                  <div class="form-text">Valor promedio nominal.</div>
+                  <div class="form-text">Valor principal de cada medición.</div>
                 </div>
 
                 <div class="col-md-3 col-sm-6">
-                  <label for="calcVar" class="form-label">Variación Máx. δ (μs)</label>
+                  <label for="calcVar" class="form-label">Cambio máximo (μs)</label>
                   <input type="number" id="calcVar" class="form-control" value="2" min="0" step="0.1">
-                  <div class="form-text">Amplitud de la fluctuación.</div>
+                  <div class="form-text">Cuánto puede variar cada medición.</div>
                 </div>
 
                 <div class="col-md-3 col-sm-6">
-                  <label for="calcTol" class="form-label">Tolerancia Relativa</label>
-                  <input type="number" id="calcTol" class="form-control" value="0.000001" min="0" step="any">
-                  <div class="form-text">Criterio de aprobación.</div>
+                  <label for="calcTol" class="form-label">Error máximo permitido</label>
+                  <div class="input-group">
+                    <input type="number" id="calcTol" class="form-control" value="0.0001" min="0.00000001" max="100" step="any">
+                    <span class="input-group-text">%</span>
+                  </div>
+                  <div class="form-text">Límite para marcar el resultado como válido.</div>
                 </div>
               </div>
 
@@ -365,24 +418,24 @@
         <!-- RESULTADOS -->
         <div id="simResultados" class="results" hidden>
 
-          <h3 class="subhead"><i class="bi bi-speedometer2 text-primary me-2"></i>Resultados del Benchmark Numérico</h3>
+          <h3 class="subhead"><i class="bi bi-speedometer2 text-primary me-2"></i>Resultados de la comparación</h3>
 
           <!-- Métricas Clave -->
           <div class="metrics" aria-label="Magnitudes clave">
             <div class="metric">
-              <span class="metric-label">Suma de Referencia</span>
+              <span class="metric-label">Resultado de referencia</span>
               <span class="metric-value" id="mSuma">—</span>
-              <span class="metric-unit">μs (Neumaier Float64)</span>
+              <span class="metric-unit">μs · valor para comparar</span>
             </div>
             <div class="metric">
-              <span class="metric-label">ulp de float32 a esta magnitud</span>
+              <span class="metric-label">Salto entre valores float32</span>
               <span class="metric-value" id="mUlp">—</span>
-              <span class="metric-unit">μs (Espaciado de máquina)</span>
+              <span class="metric-unit">μs · cerca del resultado</span>
             </div>
             <div class="metric">
-              <span class="metric-label">Cota Teórica de Error Directo</span>
+              <span class="metric-label">Límite conservador del error</span>
               <span class="metric-value" id="mCota">—</span>
-              <span class="metric-unit">μs (Peor Caso N·u·S)</span>
+              <span class="metric-unit">μs · estimación máxima</span>
             </div>
           </div>
 
@@ -391,10 +444,10 @@
               <caption class="visually-hidden">Resultados de la suma por método</caption>
               <thead>
                 <tr>
-                  <th scope="col">Método Algorítmico</th>
-                  <th scope="col" class="num">Suma Acumulada (μs)</th>
-                  <th scope="col" class="num">Error Absoluto (μs)</th>
-                  <th scope="col" class="num">Error Relativo</th>
+                  <th scope="col">Método</th>
+                  <th scope="col" class="num">Resultado (μs)</th>
+                  <th scope="col" class="num">Diferencia (μs)</th>
+                  <th scope="col" class="num">Diferencia (%)</th>
                   <th scope="col" class="num">Tiempo (ms)</th>
                   <th scope="col">Estado</th>
                 </tr>
@@ -404,23 +457,23 @@
           </div>
 
           <p class="table-note mt-2">
-            <i class="bi bi-info-circle me-1"></i> Todos los métodos procesan el mismo vector de datos sintéticos. El estado "Cumple" indica que el error relativo es inferior a la tolerancia establecida.
+            <i class="bi bi-info-circle me-1"></i> La diferencia compara cada resultado con la referencia. “Cumple” significa que está dentro del error máximo permitido.
           </p>
 
           <div class="row g-4 mt-2">
             <div class="col-lg-7">
-              <h3 class="subhead"><i class="bi bi-clipboard-pulse text-primary me-2"></i>Diagnóstico Numérico Detallado</h3>
+              <h3 class="subhead"><i class="bi bi-clipboard-pulse text-primary me-2"></i>¿Qué nos dicen los resultados?</h3>
               <ul id="diagnostico" class="diagnosis"></ul>
             </div>
 
             <div class="col-lg-5">
               <div class="panel h-100 bg-white">
-                <h3 class="subhead"><i class="bi bi-lightbulb text-warning me-2"></i>Recomendación para Ingeniería</h3>
+                <h3 class="subhead"><i class="bi bi-lightbulb text-warning me-2"></i>Para recordar</h3>
                 <p class="text-secondary small mb-2">
-                  Los algoritmos de <strong>Kahan</strong> y <strong>Suma por Pares</strong> eliminan el error de acumulación progresiva, pero cada dato sufre redondeo inicial al convertirse a float32 (hasta ½·ulp).
+                  Kahan y la suma por pares pueden reducir la diferencia frente a la suma normal.
                 </p>
                 <p class="text-secondary small mb-0">
-                  La técnica de <strong>Datos Centrados</strong> ofrece la mayor fidelidad porque almacena la base constante de forma analítica y mantiene las variaciones en un rango donde float32 posee su máxima resolución.
+                  Si todos los valores tienen una parte grande y un cambio pequeño, sumar esas partes por separado también puede ayudar.
                 </p>
               </div>
             </div>
@@ -436,11 +489,10 @@
 
         <header class="section-head">
           <span class="section-badge">Análisis de Convergencia</span>
-          <h2>Crecimiento del Error Acumulado</h2>
+          <h2>¿Cómo cambia la diferencia al sumar más valores?</h2>
           <p>
-            El error absoluto acumulado según el número de muestras procesadas.
-            La escala logarítmica permite ver a la vez métodos que difieren en
-            muchos órdenes de magnitud.
+            Cada línea muestra cuánto se aleja un método del resultado de referencia.
+            Más abajo significa una diferencia menor.
           </p>
         </header>
 
@@ -448,7 +500,7 @@
           <div class="chart-controls">
             <div class="form-check form-switch">
               <input class="form-check-input" type="checkbox" role="switch" id="logScale" checked>
-              <label class="form-check-label" for="logScale">Escala logarítmica en el eje Y</label>
+              <label class="form-check-label" for="logScale">Comparar errores de tamaños muy distintos</label>
             </div>
 
             <button type="button" class="btn btn-primary" id="btnGrafico">
@@ -457,14 +509,14 @@
           </div>
 
           <div class="chart-container">
-            <canvas id="errorChart" role="img" aria-label="Error absoluto acumulado de la suma en float32, con Kahan y en float64"></canvas>
-            <p id="chartVacio" class="chart-empty">Pulsa «Actualizar gráfico» para dibujar la comparación.</p>
+            <canvas id="errorChart" role="img" aria-label="Diferencia entre tres métodos de suma y el resultado de referencia"></canvas>
+            <p id="chartVacio" class="chart-empty">Al ejecutar la calculadora se dibuja la comparación.</p>
           </div>
 
           <p class="table-note mb-0">
-            Los puntos se calculan con los parámetros del simulador. Cuando un
-            método tiene error cero en un punto, la escala logarítmica no puede
-            dibujarlo y la línea se interrumpe.
+            El eje vertical usa una escala especial para comparar diferencias
+            grandes y pequeñas. Si una línea tiene un hueco, en ese punto la
+            diferencia fue cero.
           </p>
         </div>
 
@@ -534,6 +586,39 @@
       </div>
     </section>
 
+    <section id="tutoriales" class="section section-alt">
+      <div class="container">
+        <header class="section-head">
+          <span class="section-badge">Videos de apoyo</span>
+          <h2>Repasa este tema con videos</h2>
+          <p>Cada enlace abre una búsqueda de videos de ese tema en YouTube.</p>
+        </header>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <article class="panel h-100">
+              <h3 class="h5 fw-bold">Error absoluto y relativo</h3>
+              <p class="text-secondary small">Qué significan y cómo se calculan.</p>
+              <a href="https://www.youtube.com/results?search_query=error+absoluto+y+relativo+metodos+numericos+espa%C3%B1ol" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">Buscar videos</a>
+            </article>
+          </div>
+          <div class="col-md-4">
+            <article class="panel h-100">
+              <h3 class="h5 fw-bold">Redondeo y coma flotante</h3>
+              <p class="text-secondary small">Por qué una computadora aproxima algunos números.</p>
+              <a href="https://www.youtube.com/results?search_query=redondeo+coma+flotante+IEEE+754+espa%C3%B1ol" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">Buscar videos</a>
+            </article>
+          </div>
+          <div class="col-md-4">
+            <article class="panel h-100">
+              <h3 class="h5 fw-bold">Suma con mayor precisión</h3>
+              <p class="text-secondary small">Métodos para reducir el error al sumar muchos valores.</p>
+              <a href="https://www.youtube.com/results?search_query=suma+compensada+Kahan+metodos+numericos+espa%C3%B1ol" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">Buscar videos</a>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- PIE DE PÁGINA -->
@@ -547,7 +632,10 @@
         <a href="../index.html" class="text-decoration-none text-muted">← Volver al Portal de Cursos</a>
         <span>•</span>
         <a href="#hero" class="text-decoration-none text-muted">Volver al Inicio ↑</a>
-        <a href="main.js" download class="btn btn-outline-primary btn-sm">Descargar código JavaScript</a>
+        <div class="d-flex flex-column align-items-start gap-1">
+          <a href="codigo-referencia.js" download="codigo-referencia.js" class="btn btn-outline-primary btn-sm">Descargar código de cálculo</a>
+          <small class="text-muted">Incluye los métodos de suma y un ejemplo para probarlos.</small>
+        </div>
       </div>
     </div>
   </footer>
