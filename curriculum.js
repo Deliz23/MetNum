@@ -72,12 +72,12 @@ window.curriculum = [
             {
                 id: "09",
                 title: "Interpolación polinómica con series de potencias, diferencias finitas y diferencias divididas.",
-                href: "LAB06/interpolacion.html"
+                href: "TEMAS/Tema09.html"
             },
             {
                 id: "10",
                 title: "Polinomios de interpolación de Lagrange y splines.",
-                href: "LAB06/interpolacion.html"
+                href: "TEMAS/Tema10.html"
             },
             {
                 id: "11",
